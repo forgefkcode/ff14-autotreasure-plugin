@@ -170,7 +170,7 @@
     "Author": "veyn",
     "Name": "Boss Mod [TC api13]",
     "InternalName": "BossMod",
-    "AssemblyVersion": "7.5.7.2",
+    "AssemblyVersion": "7.5.8.2904",
     "Description": "A bunch of utilities to simplify bosses.",
     "Punchline": "Don't fail at raid mechanics anymore",
     "ApplicableVersion": "any",
@@ -180,9 +180,9 @@
       null
     ],
     "IconUrl": "https://raw.githubusercontent.com/awgil/ffxiv_bossmod/f4efcb5dc279d21ee16185d5a9f2d09a3a2bc58b/Data/icon.png",
-    "DownloadLinkInstall": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.7.2-TC13/BossMod.zip",
-    "DownloadLinkUpdate": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.7.2-TC13/BossMod.zip",
-    "DownloadLinkTesting": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.7.2-TC13/BossMod.zip",
-    "LastUpdate": 1797136061
+    "DownloadLinkInstall": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.8.2904-TC13/BossMod.zip",
+    "DownloadLinkUpdate": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.8.2904-TC13/BossMod.zip",
+    "DownloadLinkTesting": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.8.2904-TC13/BossMod.zip",
+    "LastUpdate": 1797961891
   }
 ]
