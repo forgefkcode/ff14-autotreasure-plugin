@@ -171,8 +171,8 @@
     "Name": "Boss Mod [TC api13]",
     "InternalName": "BossMod",
     "AssemblyVersion": "7.5.8.2904",
-    "Description": "A bunch of utilities to simplify bosses.",
-    "Punchline": "Don't fail at raid mechanics anymore",
+    "Description": "讓首領戰更輕鬆的各種工具。\n\nA bunch of utilities to simplify bosses.",
+    "Punchline": "不再因為副本機制失誤",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/lilasrepo/ffxiv_bossmod",
     "DalamudApiLevel": 13,
@@ -183,6 +183,6 @@
     "DownloadLinkInstall": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.8.2904-TC13/BossMod.zip",
     "DownloadLinkUpdate": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.8.2904-TC13/BossMod.zip",
     "DownloadLinkTesting": "https://github.com/lilasrepo/ffxiv_bossmod/releases/download/v7.5.8.2904-TC13/BossMod.zip",
-    "LastUpdate": 1798121910
+    "LastUpdate": 1798173793
   }
 ]
