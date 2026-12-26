@@ -25,7 +25,8 @@ public sealed partial class Runner
     private const double TomahawkGiveUp = 25, PullStall = 3;
     private const string ExitPointName = "退出點";
     private const double GambleDeclineGap = 2, GambleWindowWait = 10, GambleNameHint = 15;
-    private const double HlDataWait = 5, HlChallengeWait = 6, HlPickGap = 4, HlStale = 30;
+    private const double HlDataWait = 5, HlChallengeWait = 6, HlPickGap = 4, HlStale = 30, HlWalkWait = 10;
+    private const double HlLife = 330; // a lure: its window counts down from 300 s
     private const int HlPickTries = 3;
     private const float HlOrbRange = 2.5f;
     private const float DoorNear = 5, DoorSearchStep = 8, DoorSearchMax = 40;
@@ -80,9 +81,8 @@ public sealed partial class Runner
     private bool _gambleManual, _gambleSeen, _gamblePauseLogged, _gambleNameHinted;
     private double? _gambleGoneAt, _declineAt, _declineDoneAt;
     private int _declineTries;
-    private double _gambleClock;
     private bool _hlGiveUp, _hlPlaying;
-    private double? _hlDoneAt, _hlWindowAt, _hlChallengeAt, _hlPickAt;
+    private double? _hlDoneAt, _hlWindowAt, _hlChallengeAt, _hlPickAt, _hlWalkAt;
     private int? _hlPickSeq;
     private int _hlPickTries;
 
@@ -566,7 +566,8 @@ public sealed partial class Runner
             handled = true;
             Game.NavStop();
             _hlWindowAt ??= Elapsed;
-            var ready = hl != null && hl.Phase == "decide" && hl.At >= _gambleClock - 15;
+            // each state is told only once, so it may be old; the last lure ended with "done"
+            var ready = hl != null && hl.Phase == "decide" && Now - hl.At < HlLife;
             if (!ready)
             {
                 if (Elapsed - _hlWindowAt < HlDataWait)
@@ -619,14 +620,19 @@ public sealed partial class Runner
             if (ConfirmYes())
                 return null; // 「要選擇「大」嗎？」
             if (hl.Seq != _hlPickSeq)
-                (_hlPickSeq, _hlPickTries, _hlPickAt) = (hl.Seq, 0, null);
+                (_hlPickSeq, _hlPickTries, _hlPickAt, _hlWalkAt) = (hl.Seq, 0, null, null);
             var name = hl.Act == "high" ? _c.GambleBigName : _c.GambleSmallName;
             var orb = Game.NearestTargetable(name);
             if (orb == null)
                 return Now - hl.At > 15 ? Manual($"「{name}」魔法球 15 秒都不能互動", out handled) : null;
             if (_hlPickAt != null && Elapsed - _hlPickAt < HlPickGap)
                 return null;
-            if (Game.Distance2D(Game.PlayerPos, orb.Position) > HlOrbRange)
+            var off = Game.Distance2D(Game.PlayerPos, orb.Position);
+            _hlWalkAt ??= Elapsed;
+            if (off > HlOrbRange && Elapsed - _hlWalkAt > 2 * HlWalkWait)
+                return Manual($"走不到「{name}」魔法球（還差 {off:F1}）", out handled);
+            // close but not getting there: try it from here
+            if (off > HlOrbRange && (off > 5 || Elapsed - _hlWalkAt < HlWalkWait))
             {
                 if (!Game.NavRunning)
                     Game.VaultMoveTo(orb.Position);
@@ -749,6 +755,12 @@ public sealed partial class Runner
                 Log($"看不到強欲陷阱視窗或「{_c.GambleBigName}」「{_c.GambleSmallName}」魔法球，處理完請按視窗的「繼續」");
                 _gambleNameHinted = true;
             }
+            return null;
+        }
+        // after a tie there is neither window nor orb for about 8 s, but the lure goes on
+        if (_hl is { } h && h.Phase != "done" && Now - h.At < HlStale)
+        {
+            _gambleGoneAt = null;
             return null;
         }
         _gambleGoneAt ??= Elapsed;
@@ -1409,7 +1421,7 @@ public sealed partial class Runner
             (_resumeRequested, _gambleSeen, _gambleGoneAt) = (false, false, null);
             (_gamblePauseLogged, _gambleNameHinted) = (false, false);
             (_gambleManual, _declineTries, _declineAt, _declineDoneAt) = (false, 0, null, null);
-            (_gambleClock, _hlGiveUp, _hlPlaying, _hlDoneAt) = (Now, false, false, null);
+            (_hlGiveUp, _hlPlaying, _hlDoneAt, _hlWalkAt) = (false, false, null, null);
             (_hlWindowAt, _hlChallengeAt, _hlPickSeq, _hlPickTries, _hlPickAt) = (null, null, null, 0, null);
         }
         _spotLogged = false;

@@ -38,7 +38,7 @@ public static class BluInstaller
     private static bool _disabled; // BossMod, by this
 
     // .../installedPlugins/AutoTreasure/<version>/AutoTreasure.dll -> .../installedPlugins/BossMod/<version>/BossMod.dll
-    private static string? DllPath()
+    public static string? DllPath()
     {
         if (PackInstaller.BossModVersion() is not { } version
             || Plugin.PluginInterface.AssemblyLocation.Directory?.Parent?.Parent?.FullName is not { } plugins)

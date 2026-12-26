@@ -319,9 +319,8 @@ public sealed partial class Runner : IDisposable
                     case "act": hl.Act = v; break;
                 }
             }
-            if (hl.Phase == "ready")
-                _hlReady = true;
-            else
+            _hlReady = true;
+            if (hl.Phase != "ready")
                 _hl = hl;
             return;
         }

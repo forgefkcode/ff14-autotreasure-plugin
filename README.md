@@ -26,7 +26,7 @@ G12 / G14 / G15 / G17 寶藏圖的自動挖寶和記帳插件。
    | Boss Mod **或** Boss Mod Reborn | 閃避 AOE（寶物庫內才開） | 二選一；要用 BossMod.Maps 選 Boss Mod |
    | XivTreasureParty（藏寶圖工具小幫手） | 解讀後自動插旗 | 建議裝，沒裝要自己插旗 |
 
-3. （建議）AutoTreasure 視窗 →「設定」分頁 →「BossMod.Maps 模組包」按「安裝」，再到 `/xlplugins` 把 Boss Mod 停用、啟用一次。這是 G12～G17 寶物庫的閃避模組和強欲陷阱讀牌；沒裝的話強欲陷阱一律放棄。
+3. （建議）AutoTreasure 視窗 →「設定」分頁 →「BossMod.Maps 模組包」按「安裝」，再到 `/xlplugins` 把 Boss Mod 停用、啟用一次。這是 G12～G17 寶物庫的閃避模組和強欲陷阱讀牌；沒裝的話強欲陷阱一律放棄。只有 7.x 的 Boss Mod 會載入模組包（lilasrepo 那份），0.1.x 的不會；設定頁的「強欲陷阱讀牌」會顯示現在能不能用。
 
 這些插件不是放在這裡的檔案：插件庫的項目每 6 小時從原本的台服插件庫（[cycleapple](https://github.com/cycleapple/DalamudPlugins-TW-API13-Extended)、[lilasrepo](https://github.com/lilasrepo/DalamudPlugins)）同步一次，下載也是從那裡，所以原作者更新後這裡也會跟著更新。已經加了那兩個插件庫的人，安裝器裡會看到兩份同名插件，裝哪一份都可以。
 

@@ -103,8 +103,8 @@ public sealed class AutoTab : IDisposable
         if (C.AutoBuy && C.MaxMapPrice <= 0)
             ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "自動買圖要先在「設定」填每張圖最多付多少 gil（MaxMapPrice）");
         ImGui.TextDisabled("需要：vnavmesh、Lifestream、RotationSolver Reborn 或 Wrath Combo、BossMod 或 BossMod Reborn；建議 XivTreasureParty");
-        if (C.GamblePlay && !PackInstaller.Installed)
-            ImGui.TextDisabled("沒裝 BossMod.Maps，強欲陷阱會一律放棄（「設定」分頁可以安裝）");
+        if (C.GamblePlay && PackInstaller.CardReading == false)
+            ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), "現在的 Boss Mod 沒有強欲陷阱讀牌，遇到會一律放棄（看「設定」分頁的 BossMod.Maps 模組包）");
 
         ImGui.Separator();
         if (ImGui.BeginChild("log", new Vector2(0, 0), true))
@@ -134,9 +134,12 @@ public sealed class AutoTab : IDisposable
         var bm = PackInstaller.BossModVersion();
         if (bm == null)
             ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "沒有安裝 Boss Mod：請先從插件庫裝 Boss Mod [TC api13]");
+        else if (!PackInstaller.Loadable)
+            ImGui.TextWrapped($"Boss Mod {bm} 不會載入這個模組包，裝了也沒有作用。");
         else if (bm != PackInstaller.BuiltFor)
             ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), $"Boss Mod 是 {bm}，模組包是給 {PackInstaller.BuiltFor} 編的，可能載入失敗");
         ImGui.TextUnformatted(PackInstaller.Installed ? $"狀態：已安裝（{File.GetLastWriteTime(PackInstaller.FilePath):yyyy/MM/dd HH:mm}）" : "狀態：未安裝");
+        ImGui.TextUnformatted("強欲陷阱讀牌：" + (PackInstaller.CardReading switch { true => "可以用", false => "沒有，遇到會一律放棄", null => "檢查中…" }));
         ImGui.BeginDisabled(PackInstaller.Busy);
         if (ImGui.Button(PackInstaller.Installed ? "更新" : "安裝"))
             _ = PackInstaller.Install();
