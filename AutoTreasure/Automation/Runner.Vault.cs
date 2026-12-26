@@ -1377,10 +1377,10 @@ public sealed partial class Runner
         Log($"{Current} → {n}");
         Current = n;
         _enteredAt = Now;
-        (_lastPos, _rePathed) = (null, false);
+        (_lastPos, _rePaths) = (null, 0);
         (_sent, _lastClick, _travelPhase, _decipherAt) = (false, null, null, null);
         (_landingPoints, _flyTries, _landTries, _flyAt, _landing) = (null, 0, 0, null, false);
-        (_landSpot, _tookOff, _flyPlain, _humanFails) = (null, false, false, 0);
+        (_landSpot, _flyPlain, _humanFails) = (null, false, 0);
         (_prepReadyAt, _prepCooledAt, _prepLogged) = (null, null, "");
         (_mimicryTeleports, _mimicryArrivedAt) = (0, null);
         if (n == Step.MIMICRY)

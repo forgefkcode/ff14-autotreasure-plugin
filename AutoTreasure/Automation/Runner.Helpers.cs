@@ -101,28 +101,30 @@ public sealed partial class Runner
 
     private Vector3? _lastPos;
     private double _lastPosAt;
-    private bool _rePathed;
+    private int _rePaths;
 
-    // stuck while moving: under 1 yalm in 10 s -> path again once; stuck again -> true
+    // stuck while moving: under 1 yalm in StuckInterval -> path again, twice; stuck again -> true. Looking for a path does not count
     private bool CheckStuck(Action repath)
     {
         var pos = Game.PlayerPos;
-        if (_lastPos == null)
+        if (_lastPos == null || !Game.NavMoving)
         {
             (_lastPos, _lastPosAt) = (pos, Now);
             return false;
         }
         if (Now - _lastPosAt < StuckInterval)
             return false;
-        var moved = Game.Distance2D(pos, _lastPos.Value);
+        var moved = Vector3.Distance(pos, _lastPos.Value); // also straight up or down
         (_lastPos, _lastPosAt) = (pos, Now);
-        if (moved >= StuckDistance || !Game.NavRunning)
+        if (moved >= StuckDistance)
             return false;
-        if (_rePathed)
+        if (_rePaths >= 2)
             return true;
         Log("疑似卡住，重新尋路");
-        _rePathed = true;
+        _rePaths++;
+        Game.NavStop(); // do not keep pushing against it while vnavmesh looks for the new path
         repath();
+        _lastPos = null;
         return false;
     }
 
@@ -133,6 +135,8 @@ public sealed partial class Runner
         {
             if (Game.Condition(Cond.Mounted))
                 return true;
+            if (Game.Condition(Cond.InCombat))
+                return false; // cannot; the fight comes first
             if (Game.PlayerReady)
                 Game.GeneralAction(Game.GA.MountRoulette);
             await Wait(1.5);

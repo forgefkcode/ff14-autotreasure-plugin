@@ -299,7 +299,7 @@ public sealed class AutoTab : IDisposable
 
         if (ImGui.CollapsingHeader("野外"))
         {
-            C.HumanMove = Bool("HumanMove 走路像人", C.HumanMove, "在寶物庫外面：每次降落在藏寶點附近不同的地方、飛行和走路的路線會彎一點、進到可以挖／可以開的距離就停（不走到正中心）、每個動作前停頓的時間不固定。關掉就是直接飛到定點再動作");
+            C.HumanMove = Bool("HumanMove 走路像人", C.HumanMove, "在寶物庫外面：上坐騎時就把整段飛行算好（爬升、平飛、滑降，不會停在半空中），直接落在藏寶點旁；走路會順著轉彎、路長會衝刺，進到可以挖／可以開的距離就停；每個動作前停頓的時間不固定。關掉就是直接飛到定點再動作");
             C.FlagWait = Int("FlagWait 等旗標秒數", C.FlagWait, "解讀後等藏寶點旗標的秒數（XivTreasureParty 自動打，或你手動插）", 0, 3600);
             C.WalkRadius = Float("WalkRadius 下坐騎距離", C.WalkRadius, "飛到離旗標多近就下坐騎改走路");
             C.DigRadius = Float("DigRadius 開挖距離", C.DigRadius, "距離旗標多近開始挖寶");

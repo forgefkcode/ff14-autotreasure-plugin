@@ -178,7 +178,7 @@ public static unsafe class Game
 
     public static class GA
     {
-        public const uint MountRoulette = 9, Decipher = 19, Dig = 20, Dismount = 23;
+        public const uint Sprint = 4, MountRoulette = 9, Decipher = 19, Dig = 20, Dismount = 23;
     }
 
     public static void GeneralAction(uint id) => ActionManager.Instance()->UseAction(ActionType.GeneralAction, id);
@@ -531,8 +531,10 @@ public static unsafe class Game
 
     public static bool NavReady => Ipc("vnavmesh.Nav.IsReady", () => Plugin.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady").InvokeFunc());
 
-    public static bool NavRunning =>
-        Ipc("vnavmesh.Path.IsRunning", () => Plugin.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning").InvokeFunc())
+    // on a path (NavRunning: or still looking for one)
+    public static bool NavMoving => Ipc("vnavmesh.Path.IsRunning", () => Plugin.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning").InvokeFunc());
+
+    public static bool NavRunning => NavMoving
         || Ipc("vnavmesh.SimpleMove.PathfindInProgress", () => Plugin.PluginInterface.GetIpcSubscriber<bool>("vnavmesh.SimpleMove.PathfindInProgress").InvokeFunc());
 
     public static bool NavMoveTo(Vector3 pos, bool fly) =>
@@ -547,10 +549,6 @@ public static unsafe class Game
     // the path only, without moving; null = vnavmesh did not take it (no mesh loaded)
     public static Task<List<Vector3>>? Pathfind(Vector3 from, Vector3 to, bool fly, CancellationToken cancel) =>
         Ipc("vnavmesh.Nav.PathfindCancelable", () => Plugin.PluginInterface.GetIpcSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>("vnavmesh.Nav.PathfindCancelable").InvokeFunc(from, to, fly, cancel));
-
-    // the points still ahead on the current path
-    public static List<Vector3> Waypoints() =>
-        Ipc("vnavmesh.Path.ListWaypoints", () => Plugin.PluginInterface.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints").InvokeFunc()) is { } l ? [.. l] : [];
 
     public static void FollowPath(List<Vector3> points, bool fly) =>
         Ipc("vnavmesh.Path.MoveTo", () => { Plugin.PluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo").InvokeAction(points, fly); return true; });

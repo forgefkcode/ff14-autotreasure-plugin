@@ -28,7 +28,7 @@ public sealed partial class Runner : IDisposable
     private const uint WarriorJobId = 21;
     private const int DecipherRetries = 2, DigRetries = 3, MaxStages = 5;
     private const float DigOffset = 5, StuckDistance = 1;
-    private const double StuckInterval = 10, VaultChestWait = 10;
+    private const double StuckInterval = 4, VaultChestWait = 10;
 
     private static readonly Dictionary<Step, double> Timeouts = new()
     {

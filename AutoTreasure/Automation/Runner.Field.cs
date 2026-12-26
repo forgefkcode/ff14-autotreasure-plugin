@@ -421,7 +421,7 @@ public sealed partial class Runner
         }
 
         var flag = MatchSpot() ?? Game.FlagPos;
-        if (Game.Distance2D(Game.PlayerPos, flag) < _c.DigRadius && !Game.NavRunning)
+        if (Game.Distance2D(Game.PlayerPos, flag) < _c.DigRadius && !Game.NavRunning && !Game.Condition(Cond.Mounted))
         {
             _digOffsetIdx = 0;
             return Prepared(Step.DIG);
@@ -436,14 +436,14 @@ public sealed partial class Runner
         {
             if (_travelPhase != "walk")
             {
-                if (_landing && Game.NavRunning)
-                    return TimedOut(Step.TRAVEL) ? Step.ERROR : null;
+                if (_landing && Game.NavRunning) // stuck: stops, and tries to get off there
+                    return CheckStuck(() => { }) || TimedOut(Step.TRAVEL) ? Step.ERROR : null;
                 // on to where this flight lands, and down just before it is over
                 if (_landSpot is { } land && !_landing && Game.NavRunning)
                     await UntilNear(land, _landStop, 20, false);
                 _landing = false;
                 Game.NavStop();
-                if (!await Dismount(_landTries == 0 ? 20 : 8))
+                if (!await Dismount(_landTries > 0 ? 8 : _landSpot != null ? 5 : 20))
                 {
                     var points = LandingPoints();
                     if (_landTries >= points.Count)
@@ -454,16 +454,21 @@ public sealed partial class Runner
                     var p = points[_landTries++];
                     Log($"這裡不能下坐騎（離藏寶點 {Game.Distance2D(Game.PlayerPos, flag):F1}），改飛到降落點 {_landTries}/{points.Count} ({p.X:F1}, {p.Y:F1}, {p.Z:F1}) 再下");
                     Game.NavMoveTo(p, true);
-                    _landing = true;
+                    (_landing, _rePaths, _lastPos) = (true, 0, null);
                     return null;
                 }
-                (_travelPhase, _walkTries) = ("walk", 0);
+                (_travelPhase, _walkTries, _rePaths, _lastPos) = ("walk", 0, 0, null);
                 var off = Game.Distance2D(Game.PlayerPos, flag);
                 Log(off < _c.DigRadius ? "到藏寶點，下坐騎" : $"接近藏寶點（{off:0} 碼），下坐騎走過去");
                 await Pause(0.1, 0.8);
                 return null;
             }
-            if (!Game.NavRunning)
+            if (Game.NavRunning)
+            {
+                if (CheckStuck(() => { })) // stops, and the next try starts from here
+                    Game.NavStop();
+            }
+            else
             {
                 _walkTries++;
                 if (_walkTries > 3)
@@ -517,25 +522,36 @@ public sealed partial class Runner
             if (!Game.PlayerReady && !Game.Condition(Cond.Mounted))
                 return null;
             var spot = FlagTarget();
-            await StepsBeforeMount(spot);
-            if (!await Mount())
+            if (!Game.Condition(Cond.Mounted))
+                await Pause(0.4, 1.8);
+            var plan = Human && !_flyPlain ? PlanFlight(spot) : null; // while getting on the mount
+            var mounted = await Mount();
+            var flight = plan != null ? await plan : null;
+            if (!mounted)
                 return null;
-            if (Human && !_flyPlain)
+            if (flight is { } f)
             {
-                if (await HumanFly(spot))
-                {
-                    if (!_spotLogged)
-                        Log($"藏寶點座標 ({spot.X:F1}, {spot.Y:F1}, {spot.Z:F1})，降落在 {Game.Distance2D(spot, _landSpot!.Value):0.#} 碼外");
-                    (_spotLogged, _flyAt) = (true, Elapsed);
-                    return null;
-                }
-                _flyPlain = true;
-                Game.NavStop(); // the plain path starts where it is asked for, not where a first leg would have got to by then
+                // the first point is right above us: only needed to take off when the way goes down
+                Game.FollowPath(f.Path[1].Y > Game.PlayerPos.Y + 0.5f ? [.. f.Path.Skip(1)] : f.Path, true);
+                (_landSpot, _landStop, _lastPos) = (f.Land, Rand(1, 2.5f), null);
+                if (!_spotLogged)
+                    Log($"藏寶點座標 ({spot.X:F1}, {spot.Y:F1}, {spot.Z:F1})，降落在 {Game.Distance2D(spot, f.Land):0.#} 碼外");
+                (_spotLogged, _flyAt) = (true, Elapsed);
+                return null;
             }
+            _flyPlain = true;
             FlyToFlag();
             return null;
         }
-        if (CheckStuck(FlyToFlag))
+        // stuck in the air: plan again from here (up first)
+        void FlyAgain()
+        {
+            (_landSpot, _flyAt) = (null, null);
+            _flyPlain |= !Human || _rePaths > 1;
+            if (_flyPlain)
+                FlyToFlag();
+        }
+        if (CheckStuck(FlyAgain))
             return Step.ERROR;
         return TimedOut(Step.TRAVEL) ? Step.ERROR : null;
     }
