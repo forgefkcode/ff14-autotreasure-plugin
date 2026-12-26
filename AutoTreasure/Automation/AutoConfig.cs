@@ -4,6 +4,11 @@ namespace AutoTreasure.Automation;
 public sealed class AutoConfig
 {
     public string Grade { get; set; } = "G17"; // which map to run
+    public string Job { get; set; } = "Warrior"; // Warrior, or BlueMage (solo, G12 only)
+    public int BluWaitMax { get; set; } = 150;
+    public bool BluMimicry { get; set; } = true;
+    public int BluMimicryWait { get; set; } = 120;
+    public bool HumanMove { get; set; } = true;
     public int MaxRounds { get; set; }
     public int MaxMaps { get; set; }
     public bool AutoBuy { get; set; } = true;
@@ -71,6 +76,9 @@ public enum VaultKind { Door, Roulette }
 public sealed record MapProfile(string Grade, uint MapItemId, uint DecipheredItemId, (ushort Territory, VaultKind Kind)[] Vaults,
     HashSet<uint> Zones, bool EntryCircle, (uint Territory, Vector3 Pos)[] Spots)
 {
+    // BossMod's blue mage preset is only made for G12 so far
+    public bool BlueMage => Grade == "G12";
+
     public VaultKind? VaultAt(ushort territory)
     {
         foreach (var (t, kind) in Vaults)

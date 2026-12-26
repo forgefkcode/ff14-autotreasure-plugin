@@ -15,13 +15,22 @@ public sealed class AutoTab : IDisposable
 
     private AutoConfig C => _config.Auto;
 
-    public void Dispose() => _runner?.Dispose();
+    public void Dispose()
+    {
+        _runner?.Dispose();
+        BluInstaller.Unload();
+    }
     public bool Running => _runner?.Running == true;
 
     public void Start()
     {
         if (_runner?.Running == true)
             return;
+        if (BluInstaller.Busy)
+        {
+            Plugin.ChatGui.PrintError("[AutoTreasure] 正在換 Boss Mod 的檔案，等它好了再開始");
+            return;
+        }
         _runner?.Dispose();
         _runner = new Runner(C, MapProfile.ByGrade(C.Grade));
         _runner.Start();
@@ -41,6 +50,20 @@ public sealed class AutoTab : IDisposable
         {
             C.Grade = grades[gi];
             _config.Save();
+        }
+        if (MapProfile.ByGrade(C.Grade).BlueMage)
+        {
+            string[] jobs = ["戰士", "青魔（單刷）"];
+            var ji = C.Job == "BlueMage" ? 1 : 0;
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(130);
+            if (ImGui.Combo("職業", ref ji, jobs))
+            {
+                C.Job = ji == 1 ? "BlueMage" : "Warrior";
+                _config.Save();
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("青魔：自己一個人，由 BossMod 的「青魔G12」負責輸出、閃避和走位，RotationSolver / Wrath Combo 全程關閉。目前只有 G12");
         }
         ImGui.EndDisabled();
         ImGui.SameLine();
@@ -131,6 +154,43 @@ public sealed class AutoTab : IDisposable
         ImGui.Spacing();
     }
 
+    // ---------------------------------------------------------------- the blue mage's rotation for G12
+
+    private void DrawBlu()
+    {
+        ImGui.TextWrapped("青魔單刷 G12 用的自動輸出、閃避和走位（BossMod 的「青魔G12」）。它要改到 Boss Mod 本體，所以是把整個 BossMod.dll 換掉；Boss Mod 更新後會變回原版，再按一次安裝就好。");
+        var state = BluInstaller.Look();
+        var version = BluInstaller.PackageVersion;
+        switch (state)
+        {
+            case BluInstaller.State.Checking: ImGui.TextUnformatted("狀態：檢查中…"); break;
+            case BluInstaller.State.NoBossMod: ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "沒有安裝 Boss Mod（要的是 Boss Mod，不是 Boss Mod Reborn）"); break;
+            case BluInstaller.State.NoPackage: ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "找不到安裝包：" + BluInstaller.PackagePath); break;
+            case BluInstaller.State.WrongVersion:
+                ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), $"狀態：未安裝。Boss Mod 是 {PackInstaller.BossModVersion()}，安裝包 {version} 是給 {BluInstaller.PackageBuiltFor} 的，要先做新的安裝包");
+                break;
+            case BluInstaller.State.Installed: ImGui.TextColored(new Vector4(0.5f, 1, 0.5f, 1), $"狀態：已安裝 {version}"); break;
+            case BluInstaller.State.NotInstalled: ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), $"狀態：未安裝，或裝的是別的版本（安裝包是 {version}）"); break;
+        }
+        ImGui.BeginDisabled(BluInstaller.Busy || Running);
+        ImGui.BeginDisabled(state is not (BluInstaller.State.NotInstalled or BluInstaller.State.Installed));
+        if (ImGui.Button((state == BluInstaller.State.Installed ? "重新安裝" : "安裝") + "##blu"))
+            _ = BluInstaller.Install();
+        ImGui.EndDisabled();
+        Tip("會先停用 Boss Mod、換檔案、再啟用，約幾秒，不用關遊戲。換之前的檔案會留著");
+        if (BluInstaller.CanRestore)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("還原##blu") && ImGui.GetIO().KeyCtrl)
+                _ = BluInstaller.Restore();
+            Tip("按住 Ctrl 再點：換回按安裝之前的 Boss Mod");
+        }
+        ImGui.EndDisabled();
+        if (BluInstaller.Status != "")
+            ImGui.TextWrapped(BluInstaller.Status);
+        ImGui.Spacing();
+    }
+
     // ---------------------------------------------------------------- settings
 
     private bool _changed;
@@ -197,6 +257,9 @@ public sealed class AutoTab : IDisposable
         if (ImGui.CollapsingHeader("BossMod.Maps 模組包", ImGuiTreeNodeFlags.DefaultOpen))
             DrawPack();
 
+        if (ImGui.CollapsingHeader("青魔 G12 模組", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawBlu();
+
         if (ImGui.CollapsingHeader("基本", ImGuiTreeNodeFlags.DefaultOpen))
         {
             C.MaxRounds = Int("MaxRounds 輪數", C.MaxRounds, "要刷幾輪（一輪 = 買齊 1 張已解讀 + 1 張未解讀（開 SaddlebagMap 時再加鞍囊 1 張）並全部挖完），0 = 無限循環", 0, 9999);
@@ -208,6 +271,13 @@ public sealed class AutoTab : IDisposable
             C.EchoLogs = Choice("EchoLogs 聊天框訊息", C.EchoLogs, ["All", "Errors", "None"], "聊天框要顯示哪些訊息（視窗的紀錄一律全部顯示）");
             C.AutoRelogin = Bool("AutoRelogin 斷線自動重登", C.AutoRelogin, "斷線被踢回標題畫面時，自動關掉錯誤訊息、用 Lifestream 登入同一隻角色，登入後接著挖寶（在寶物庫裡斷線的話先離開寶物庫）");
             C.ReloginTries = Int("ReloginTries 重登次數", C.ReloginTries, "每次斷線最多嘗試登入幾次（伺服器忙碌、登入失敗會再試），都失敗就停止", 1, 50);
+        }
+
+        if (ImGui.CollapsingHeader("青魔（G12 單刷）"))
+        {
+            C.BluWaitMax = Int("BluWaitMax 等技能秒數", C.BluWaitMax, "開挖前等超振動，寶物庫每一層開打前等長冷卻技能（2 分鐘的那些）和魔力回來，最多等幾秒；等不到就直接繼續", 0, 600);
+            C.BluMimicry = Bool("BluMimicry 自動乙太複製", C.BluMimicry, "身上沒有坦克的乙太複製時，出發挖寶前對附近的坦克玩家使用；附近沒有就到買圖城市的大水晶旁找");
+            C.BluMimicryWait = Int("BluMimicryWait 等坦克秒數", C.BluMimicryWait, "在城裡最多等幾秒看有沒有坦克玩家經過；等不到這張圖就不用乙太複製直接去挖", 0, 1800);
         }
 
         if (ImGui.CollapsingHeader("買圖"))
@@ -229,6 +299,7 @@ public sealed class AutoTab : IDisposable
 
         if (ImGui.CollapsingHeader("野外"))
         {
+            C.HumanMove = Bool("HumanMove 走路像人", C.HumanMove, "在寶物庫外面：每次降落在藏寶點附近不同的地方、飛行和走路的路線會彎一點、進到可以挖／可以開的距離就停（不走到正中心）、每個動作前停頓的時間不固定。關掉就是直接飛到定點再動作");
             C.FlagWait = Int("FlagWait 等旗標秒數", C.FlagWait, "解讀後等藏寶點旗標的秒數（XivTreasureParty 自動打，或你手動插）", 0, 3600);
             C.WalkRadius = Float("WalkRadius 下坐騎距離", C.WalkRadius, "飛到離旗標多近就下坐騎改走路");
             C.DigRadius = Float("DigRadius 開挖距離", C.DigRadius, "距離旗標多近開始挖寶");

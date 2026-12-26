@@ -36,6 +36,8 @@ public sealed partial class Runner
             (_lastGcdAt, _stallLogAt) = (Now, null);
         }
 
+        if (_blu)
+            return; // what follows is about RSR / Wrath on a warrior; the blue mage preset waits on purpose at times
         if (Game.GcdActive || locking.Count > 0 || Game.Condition(Cond.Dead))
         {
             _lastGcdAt = Now;

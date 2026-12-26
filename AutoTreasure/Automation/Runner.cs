@@ -7,6 +7,7 @@ namespace AutoTreasure.Automation;
 public enum Step
 {
     INIT, CHECK_MAP, DECIPHER, LOCATE, TRAVEL, DIG, OPEN_COFFER, FIELD_COMBAT, LOOT, PORTAL_CHECK, ENTER_DUNGEON, DEAD, FIELD_FIGHT,
+    MIMICRY, PREPARE, // blue mage only (Runner.Blu.cs)
     PICK_WORLD, WORLD_TRAVEL, MB_TRAVEL, MB_OPEN, MB_SEARCH, MB_LIST, MB_BUY, MB_CLOSE, MB_FAIL, SADDLEBAG,
     DUNGEON_INIT, DUNGEON_ENTRY, DUNGEON_CHEST, DUNGEON_COMBAT, DUNGEON_LOOT, DUNGEON_GAMBLE, DUNGEON_DOOR, DUNGEON_DOOR_WAIT,
     DUNGEON_PASSAGE, DUNGEON_PULL, DUNGEON_SPHERE, DUNGEON_ROULETTE, DUNGEON_R_COMBAT, DUNGEON_R_CHEST, DUNGEON_EXIT, RELOGIN, ERROR, END,
@@ -31,7 +32,7 @@ public sealed partial class Runner : IDisposable
 
     private static readonly Dictionary<Step, double> Timeouts = new()
     {
-        [Step.CHECK_MAP] = 3, [Step.DECIPHER] = 10, [Step.TRAVEL] = 180, [Step.DIG] = 8, [Step.OPEN_COFFER] = 15,
+        [Step.CHECK_MAP] = 3, [Step.DECIPHER] = 10, [Step.TRAVEL] = 240, [Step.DIG] = 8, [Step.OPEN_COFFER] = 15,
         [Step.FIELD_COMBAT] = 600, [Step.FIELD_FIGHT] = 600, [Step.LOOT] = 20, [Step.ENTER_DUNGEON] = 60, [Step.DEAD] = 120,
         [Step.WORLD_TRAVEL] = 300, [Step.MB_TRAVEL] = 120, [Step.MB_OPEN] = 15, [Step.MB_SEARCH] = 180, [Step.MB_LIST] = 15,
         [Step.MB_BUY] = 15, [Step.MB_CLOSE] = 10, [Step.SADDLEBAG] = 20, [Step.DUNGEON_INIT] = 30, [Step.DUNGEON_COMBAT] = 3600, [Step.DUNGEON_CHEST] = 120,
@@ -42,11 +43,11 @@ public sealed partial class Runner : IDisposable
 
     // steps that should not have a fight; when attacked in the field, FIELD_FIGHT clears it first and comes back
     private static readonly HashSet<Step> Interruptible =
-        [Step.CHECK_MAP, Step.DECIPHER, Step.SADDLEBAG, Step.LOCATE, Step.TRAVEL, Step.DIG, Step.LOOT, Step.PORTAL_CHECK, Step.ENTER_DUNGEON];
+        [Step.MIMICRY, Step.CHECK_MAP, Step.DECIPHER, Step.SADDLEBAG, Step.LOCATE, Step.TRAVEL, Step.PREPARE, Step.DIG, Step.LOOT, Step.PORTAL_CHECK, Step.ENTER_DUNGEON];
 
     // steps that handle the loading screen themselves
     private static readonly HashSet<Step> WaitsOnLoading =
-        [Step.DUNGEON_INIT, Step.TRAVEL, Step.ENTER_DUNGEON, Step.DUNGEON_EXIT, Step.MB_TRAVEL, Step.WORLD_TRAVEL, Step.DUNGEON_PASSAGE, Step.RELOGIN];
+        [Step.DUNGEON_INIT, Step.TRAVEL, Step.ENTER_DUNGEON, Step.DUNGEON_EXIT, Step.MB_TRAVEL, Step.WORLD_TRAVEL, Step.DUNGEON_PASSAGE, Step.RELOGIN, Step.MIMICRY];
 
     private static class Cond
     {
@@ -78,6 +79,7 @@ public sealed partial class Runner : IDisposable
         _c = config;
         _c.FillEmptyNames();
         _map = map;
+        _blu = _c.Job == "BlueMage" && map.BlueMage;
     }
 
     public void Start()
@@ -221,6 +223,8 @@ public sealed partial class Runner : IDisposable
         Step.ENTER_DUNGEON => EnterDungeon(),
         Step.DEAD => Sync(Dead),
         Step.FIELD_FIGHT => FieldFight(),
+        Step.MIMICRY => Mimicry(),
+        Step.PREPARE => Prepare(),
         Step.PICK_WORLD => PickWorld(),
         Step.WORLD_TRAVEL => WorldTravel(),
         Step.MB_TRAVEL => MbTravel(),

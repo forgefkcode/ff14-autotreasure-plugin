@@ -11,7 +11,9 @@ public sealed partial class Runner
     private VaultKind? Vault => _map.VaultAt(Game.Territory);
     private bool InDuty() => Vault != null;
     private static bool Busy() => Game.Condition(Cond.BetweenAreas) || Game.Condition(Cond.Casting) || Game.LifestreamBusy;
-    private bool AiAllowed() => InDuty() || _c.FieldDodge && Current == Step.FIELD_COMBAT && _cofferPos != null;
+    // the blue mage preset also walks up to the monsters with the AI, so it is on for every field fight and before it
+    private bool AiAllowed() => InDuty() || _c.FieldDodge && Current == Step.FIELD_COMBAT && _cofferPos != null
+        || _blu && Current is Step.PREPARE or Step.DIG or Step.OPEN_COFFER or Step.FIELD_COMBAT or Step.FIELD_FIGHT;
     private bool HasDecipheredMap() => Game.KeyItemCount(_map.DecipheredItemId) > 0;
     private int UndecipheredCount() => Game.ItemCount(_map.MapItemId);
 
@@ -30,7 +32,10 @@ public sealed partial class Runner
 
     private void WrathOn()
     {
-        Game.Command(_rotation == "RotationSolver" ? "/rotation Auto" : "/wrath auto on");
+        if (_blu)
+            EnsureBluPreset();
+        else
+            Game.Command(_rotation == "RotationSolver" ? "/rotation Auto" : "/wrath auto on");
         if (BossAiCmd(true) is { } ai && AiAllowed() && !_leashing)
         {
             Game.Command(ai);
@@ -43,7 +48,9 @@ public sealed partial class Runner
     {
         if (!force && InDuty())
             return;
-        if (_rotation != "")
+        if (_blu && force && _rotation != "")
+            Game.Command("/vbm ar clear"); // otherwise the preset stays (see Runner.Blu.cs), only the AI goes off
+        else if (!_blu && _rotation != "")
             Game.Command(_rotation == "RotationSolver" ? "/rotation Off" : "/wrath auto off");
         if (_vbmAiOn)
         {
@@ -151,6 +158,14 @@ public sealed partial class Runner
     {
         if (!Game.TargetNamed(name))
             return false;
+        if (_blu && BluCasting())
+            return false;
+        if (Human && _humanFails < 2 && Game.Target is { } far && Game.Distance2D(far.Position, Game.PlayerPos) > 3)
+        {
+            if (!await WalkNear(far.Position, Rand(1.6f, 2.8f), 12))
+                return false;
+            Game.TargetNamed(name); // it may have changed on the way
+        }
         if (Game.Target is { } t && Vector3.Distance(t.Position, Game.PlayerPos) > 3)
         {
             if (!Game.NavRunning)
@@ -158,9 +173,13 @@ public sealed partial class Runner
             return false;
         }
         Game.NavStop();
-        WrathOff(); // no rotation while interacting
+        if (!_blu || !AiAllowed())
+            WrathOff(); // no rotation while interacting
         if (!await Dismount())
             return false;
+        await Pause(0.15, 0.7);
+        if (_blu && BluCasting())
+            return false; // its preset started something in the meantime
         Game.InteractTarget();
         return true;
     }

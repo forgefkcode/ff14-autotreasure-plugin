@@ -46,65 +46,10 @@ public sealed partial class Runner
             LogError("缺少或未啟用的插件：" + string.Join("、", missing) + "（請確認已在 /xlplugins 啟用）");
             return Step.END;
         }
-        if (Game.JobId != WarriorJobId)
-        {
-            Log("切換成戰士");
-            Game.EquipGearsetForJob(WarriorJobId);
-            for (var i = 0; i < 10 && Game.JobId != WarriorJobId; i++)
-                await Wait(0.5);
-            if (Game.JobId != WarriorJobId)
-            {
-                LogError("切換戰士失敗：請先建立戰士的套裝");
-                return Step.END;
-            }
-        }
-
-        bool hasRsr = Game.PluginLoaded("RotationSolver"), hasWrath = Game.PluginLoaded("WrathCombo");
-        var rot = _c.RotationPlugin;
-        string? rotation = null;
-        if (rot == "RotationSolver" || rot == "Auto" && hasRsr)
-            rotation = hasRsr ? "RotationSolver" : null;
-        else if (rot == "WrathCombo" || rot == "Auto" && hasWrath)
-            rotation = hasWrath ? "WrathCombo" : null;
-        if (rotation == null)
-        {
-            LogError($"沒有偵測到啟用中的 RotationSolver Reborn / Wrath Combo（設定：{rot}）");
+        if (_c.Job == "BlueMage" && !_blu)
+            Log($"青魔單刷目前只有 G12，{_map.Grade} 用戰士");
+        if (!(_blu ? await InitBlu() : await InitWarrior()))
             return Step.END;
-        }
-        if (hasRsr && hasWrath)
-            Log("提醒：RotationSolver 和 Wrath Combo 同時啟用，兩個會搶著放技能，建議只開一個");
-        _rotation = rotation;
-
-        bool hasVbm = Game.PluginLoaded("BossMod"), hasBmr = Game.PluginLoaded("BossModReborn");
-        var choice = _c.BossModPlugin;
-        string? bossCmd = null;
-        if (choice == "BossMod" || choice == "Auto" && hasVbm)
-            bossCmd = hasVbm ? "/vbm" : null;
-        else if (choice == "BossModReborn" || choice == "Auto" && hasBmr)
-            bossCmd = hasBmr ? "/bmr" : null;
-        if (bossCmd == null)
-        {
-            LogError($"沒有偵測到啟用中的 BossMod Reborn / BossMod（設定：{choice}）");
-            return Step.END;
-        }
-        if (hasVbm && hasBmr)
-            Log("提醒：BossMod 和 BossMod Reborn 同時啟用，兩個會搶著閃避，建議只開一個");
-        _bossCmd = bossCmd;
-        // BossMod / BMR only dodge: stop their own rotation so they do not fight RSR / Wrath over the skills. BMR: force the
-        // autorotation off and clear the "AI autorotation preset" (saved in its config; with one set, /bmrai on switches the
-        // rotation to it every frame and BMR casts and targets by itself)
-        if (bossCmd == "/bmr")
-        {
-            Game.Command("/bmr ar disable");
-            Game.Command("/bmrai setpresetname null");
-        }
-        else
-        {
-            Game.Command(bossCmd + " ar clear");
-        }
-        Log("輸出：" + (rotation == "RotationSolver" ? "RotationSolver Reborn" : "Wrath Combo")
-            + "；閃避：" + (bossCmd == "/bmr" ? "BossMod Reborn" : "BossMod") + " AI（"
-            + (_c.FieldDodge ? $"寶物庫內和野外寶箱戰鬥開，野外離寶箱 {_c.LeashRadius:0.#} 碼內" : "只在寶物庫內開") + "）");
 
         if (_c.AutoBuy && _c.MaxMapPrice <= 0)
         {
@@ -129,6 +74,75 @@ public sealed partial class Runner
         RememberCharacter();
         WrathOff();
         return Step.CHECK_MAP;
+    }
+
+    private async Task<bool> SwitchJob(uint job, string name)
+    {
+        if (Game.JobId == job)
+            return true;
+        Log($"切換成{name}");
+        Game.EquipGearsetForJob(job);
+        for (var i = 0; i < 10 && Game.JobId != job; i++)
+            await Wait(0.5);
+        if (Game.JobId == job)
+            return true;
+        LogError($"切換{name}失敗：請先建立{name}的套裝");
+        return false;
+    }
+
+    // warrior: RSR or Wrath plays, BossMod or BossMod Reborn only dodges
+    private async Task<bool> InitWarrior()
+    {
+        if (!await SwitchJob(WarriorJobId, "戰士"))
+            return false;
+
+        bool hasRsr = Game.PluginLoaded("RotationSolver"), hasWrath = Game.PluginLoaded("WrathCombo");
+        var rot = _c.RotationPlugin;
+        string? rotation = null;
+        if (rot == "RotationSolver" || rot == "Auto" && hasRsr)
+            rotation = hasRsr ? "RotationSolver" : null;
+        else if (rot == "WrathCombo" || rot == "Auto" && hasWrath)
+            rotation = hasWrath ? "WrathCombo" : null;
+        if (rotation == null)
+        {
+            LogError($"沒有偵測到啟用中的 RotationSolver Reborn / Wrath Combo（設定：{rot}）");
+            return false;
+        }
+        if (hasRsr && hasWrath)
+            Log("提醒：RotationSolver 和 Wrath Combo 同時啟用，兩個會搶著放技能，建議只開一個");
+        _rotation = rotation;
+
+        bool hasVbm = Game.PluginLoaded("BossMod"), hasBmr = Game.PluginLoaded("BossModReborn");
+        var choice = _c.BossModPlugin;
+        string? bossCmd = null;
+        if (choice == "BossMod" || choice == "Auto" && hasVbm)
+            bossCmd = hasVbm ? "/vbm" : null;
+        else if (choice == "BossModReborn" || choice == "Auto" && hasBmr)
+            bossCmd = hasBmr ? "/bmr" : null;
+        if (bossCmd == null)
+        {
+            LogError($"沒有偵測到啟用中的 BossMod Reborn / BossMod（設定：{choice}）");
+            return false;
+        }
+        if (hasVbm && hasBmr)
+            Log("提醒：BossMod 和 BossMod Reborn 同時啟用，兩個會搶著閃避，建議只開一個");
+        _bossCmd = bossCmd;
+        // BossMod / BMR only dodge: stop their own rotation so they do not fight RSR / Wrath over the skills. BMR: force the
+        // autorotation off and clear the "AI autorotation preset" (saved in its config; with one set, /bmrai on switches the
+        // rotation to it every frame and BMR casts and targets by itself)
+        if (bossCmd == "/bmr")
+        {
+            Game.Command("/bmr ar disable");
+            Game.Command("/bmrai setpresetname null");
+        }
+        else
+        {
+            Game.Command(bossCmd + " ar clear");
+        }
+        Log("輸出：" + (rotation == "RotationSolver" ? "RotationSolver Reborn" : "Wrath Combo")
+            + "；閃避：" + (bossCmd == "/bmr" ? "BossMod Reborn" : "BossMod") + " AI（"
+            + (_c.FieldDodge ? $"寶物庫內和野外寶箱戰鬥開，野外離寶箱 {_c.LeashRadius:0.#} 碼內" : "只在寶物庫內開") + "）");
+        return true;
     }
 
     // One round = 1 deciphered + 1 undeciphered map bought, and both dug (no map left) before the next round. Before every
@@ -187,7 +201,7 @@ public sealed partial class Runner
             }
         }
         if (HasDecipheredMap())
-            return Step.LOCATE;
+            return NeedsMimicry() ? Step.MIMICRY : Step.LOCATE;
         if (UndecipheredCount() > 0)
         {
             _retries = 0;
@@ -391,6 +405,7 @@ public sealed partial class Runner
         {
             if (!_teleportSent)
             {
+                await Pause(0.5, 2);
                 if (!TeleportToTerritory(target))
                     return Step.ERROR;
                 _teleportSent = true;
@@ -409,7 +424,7 @@ public sealed partial class Runner
         if (Game.Distance2D(Game.PlayerPos, flag) < _c.DigRadius && !Game.NavRunning)
         {
             _digOffsetIdx = 0;
-            return Step.DIG;
+            return Prepared(Step.DIG);
         }
         if (!Game.NavReady)
             return null;
@@ -423,6 +438,9 @@ public sealed partial class Runner
             {
                 if (_landing && Game.NavRunning)
                     return TimedOut(Step.TRAVEL) ? Step.ERROR : null;
+                // on to where this flight lands, and down just before it is over
+                if (_landSpot is { } land && !_landing && Game.NavRunning)
+                    await UntilNear(land, _landStop, 20, false);
                 _landing = false;
                 Game.NavStop();
                 if (!await Dismount(_landTries == 0 ? 20 : 8))
@@ -440,7 +458,10 @@ public sealed partial class Runner
                     return null;
                 }
                 (_travelPhase, _walkTries) = ("walk", 0);
-                Log("接近藏寶點，下坐騎走過去");
+                var off = Game.Distance2D(Game.PlayerPos, flag);
+                Log(off < _c.DigRadius ? "到藏寶點，下坐騎" : $"接近藏寶點（{off:0} 碼），下坐騎走過去");
+                await Pause(0.1, 0.8);
+                return null;
             }
             if (!Game.NavRunning)
             {
@@ -449,7 +470,14 @@ public sealed partial class Runner
                 {
                     Log("走不到旗標正中心，就在這裡挖");
                     _digOffsetIdx = 0;
-                    return Step.DIG;
+                    return Prepared(Step.DIG);
+                }
+                // stop somewhere within reach instead of walking to the centre
+                if (Human && _humanFails == 0)
+                {
+                    await WalkNear(MatchSpot() ?? Game.PointOnFloor(flag.X, flag.Z) ?? flag with { Y = Game.PlayerPos.Y },
+                        Rand(Math.Min(0.8f, _c.DigRadius * 0.4f), _c.DigRadius * 0.9f), 25);
+                    return null;
                 }
                 var f = Game.FlagPos;
                 Game.NavMoveTo(MatchSpot() ?? Game.PointOnFloor(f.X, f.Z) ?? new Vector3(f.X, Game.PlayerPos.Y, f.Z), false);
@@ -465,6 +493,12 @@ public sealed partial class Runner
             {
                 if (Elapsed - _flyAt < 2)
                     return null; // pathfinding may not have started yet
+                if (_landSpot != null)
+                {
+                    // it was on the way to a landing place of its own: now to the spot itself
+                    (_landSpot, _flyAt, _flyPlain) = (null, null, true);
+                    return null;
+                }
                 var points = LandingPoints();
                 if (_flyTries + 1 >= points.Count)
                 {
@@ -480,8 +514,24 @@ public sealed partial class Runner
                 return null;
             }
             // after the teleport: free to act and mounted before flying (the flight path does not move without a mount)
-            if (!Game.PlayerReady || !await Mount())
+            if (!Game.PlayerReady && !Game.Condition(Cond.Mounted))
                 return null;
+            var spot = FlagTarget();
+            await StepsBeforeMount(spot);
+            if (!await Mount())
+                return null;
+            if (Human && !_flyPlain)
+            {
+                if (await HumanFly(spot))
+                {
+                    if (!_spotLogged)
+                        Log($"藏寶點座標 ({spot.X:F1}, {spot.Y:F1}, {spot.Z:F1})，降落在 {Game.Distance2D(spot, _landSpot!.Value):0.#} 碼外");
+                    (_spotLogged, _flyAt) = (true, Elapsed);
+                    return null;
+                }
+                _flyPlain = true;
+                Game.NavStop(); // the plain path starts where it is asked for, not where a first leg would have got to by then
+            }
             FlyToFlag();
             return null;
         }
@@ -495,12 +545,18 @@ public sealed partial class Runner
     private async Task<Step?> Dig()
     {
         if (Game.NearestTargetable(_c.ChestName) != null)
-            return Step.OPEN_COFFER;
+        {
+            await Pause(0.4, 1.3);
+            return Prepared(Step.OPEN_COFFER);
+        }
+        if (_blu && !_vbmAiOn)
+            WrathOn(); // it warns when a coffer shows up while its AI is off
         if (Busy() || Game.NavRunning)
             return null;
         if (!_digSent)
         {
             await Dismount();
+            await Pause(0.1, 0.9);
             Game.GeneralAction(Game.GA.Dig);
             _digSent = true;
             return null;
@@ -513,6 +569,8 @@ public sealed partial class Runner
                 return Step.ERROR;
             var f = Game.FlagPos;
             var o = DigOffsets[_digOffsetIdx];
+            if (Human)
+                o = (o.X + Rand(-1.2f, 1.2f), o.Z + Rand(-1.2f, 1.2f));
             Log($"沒挖到，偏移再挖 {_digOffsetIdx}");
             float x = f.X + o.X, z = f.Z + o.Z;
             Game.NavMoveTo(Game.PointOnFloor(x, z) ?? new Vector3(x, Game.PlayerPos.Y, z), false);
@@ -543,15 +601,18 @@ public sealed partial class Runner
     // the character standing on the edge. The walk uses the nearest walkable point (PointOnFloor searches down from the sky
     // and can pick a roof or a tree); a path that does not get there is retried in a straight line.
     private const float CofferArrive = 3;
+    private float _leashStop = CofferArrive; // HumanMove: it ends a bit further out, not at the same spot every time
+    private Vector3 _leashTo;
 
     private void StayNearCoffer()
     {
         if (_cofferPos is not { } anchor || InDuty())
             return;
-        var dodge = _c.FieldDodge && Current == Step.FIELD_COMBAT && BossAiCmd(true) != null;
-        var radius = _c.LeashRadius;
+        var dodge = AiAllowed() && BossAiCmd(true) != null;
+        // the blue mage preset walks up to every monster of the pack: a short leash would turn it around all the time
+        var radius = _blu ? Math.Max(_c.LeashRadius, 15) : _c.LeashRadius;
         var dist = Game.Distance2D(Game.PlayerPos, anchor);
-        if (_leashing && dist <= CofferArrive)
+        if (_leashing && dist <= _leashStop)
         {
             Game.NavStop();
             _leashing = false;
@@ -565,6 +626,12 @@ public sealed partial class Runner
         {
             _leashing = true;
             (_leashTries, _leashMoveAt) = (0, null);
+            (_leashStop, _leashTo) = (CofferArrive, anchor);
+            if (Human)
+            {
+                _leashStop = Rand(CofferArrive, Math.Max(CofferArrive, Math.Min(6, radius * 0.5f)));
+                _leashTo = anchor + new Vector3(Rand(-2, 2), 0, Rand(-2, 2));
+            }
             if (Now - (_leashLogAt ?? -100) > 10)
             {
                 Log($"離寶箱 {dist:F1} 碼（上限 {radius:0.#}），" + (dodge ? "先關閃避 AI，" : "") + "走回寶箱旁");
@@ -575,7 +642,7 @@ public sealed partial class Runner
             return;
         _leashMoveAt = Now;
         _leashTries++;
-        if (_leashTries % 3 == 0 || !Game.NavMoveTo(Game.NearestMeshPoint(anchor) ?? anchor, false))
+        if (_leashTries % 3 == 0 || !Game.NavMoveTo(Game.NearestMeshPoint(_leashTo) ?? anchor, false))
             Game.MoveStraight(anchor);
     }
 
@@ -587,6 +654,14 @@ public sealed partial class Runner
             Game.Target = null;
         WatchActions();
         ResumeAi();
+        if (_blu)
+        {
+            EnsureBluPreset();
+            if (!_leashing && Game.NavRunning)
+                Game.NavStop(); // BossMod neither dodges nor casts while it runs
+            if (!_vbmAiOn && AiAllowed() && !_leashing)
+                WrathOn();
+        }
         if (_wrathOn != true)
         {
             Game.NavStop();
@@ -603,7 +678,7 @@ public sealed partial class Runner
         Log($"{reason}（等 {_c.FieldLootDelay} 秒）");
         LeaveCombat();
         Game.Target = null;
-        await Wait(_c.FieldLootDelay);
+        await Wait(_c.FieldLootDelay * (_c.HumanMove ? Rand(0.6f, 1.4f) : 1));
         if (Game.NearestTargetable(_c.ChestName) == null && Game.NearestTargetable(_c.PortalName) == null)
         {
             Log("寶箱已消失（可能超過戰鬥時限）");
@@ -826,6 +901,11 @@ public sealed partial class Runner
             if (!Game.NavRunning)
             {
                 await Dismount();
+                if (Human && _humanFails == 0)
+                {
+                    await WalkNear(spot + new Vector3(Rand(-0.8f, 0.8f), 0, Rand(-0.8f, 0.8f)), Rand(0.3f, 0.8f), 60);
+                    return null;
+                }
                 MoveToSpot();
             }
             if (CheckStuck(MoveToSpot) || TimedOut(Step.MB_TRAVEL))

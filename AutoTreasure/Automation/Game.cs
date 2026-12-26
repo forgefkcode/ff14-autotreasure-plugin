@@ -277,6 +277,51 @@ public static unsafe class Game
 
     public static bool TeleportToAetheryte(uint aetheryteId) => Telepo.Instance()->Teleport(aetheryteId, 0);
 
+    // ---------------------------------------------------------------- blue mage
+
+    public static uint Mp => Player?.CurrentMp ?? 0;
+    public static float HpRatio => Player is { MaxHp: > 0 } p ? p.CurrentHp / (float)p.MaxHp : 0;
+
+    // seconds left of a status on the player (one without an end: float.MaxValue); null = not there
+    public static float? StatusLeft(uint statusId)
+    {
+        if (Player is { } p)
+            foreach (var s in p.StatusList)
+                if (s.StatusId == statusId)
+                    return s.RemainingTime > 0 ? s.RemainingTime : float.MaxValue;
+        return null;
+    }
+
+    // the spell is one of the 24 set active
+    public static bool BluSpellSet(uint actionId)
+    {
+        for (var i = 0; i < 24; i++)
+            if (ActionManager.Instance()->GetActiveBlueMageActionInSlot(i) == actionId)
+                return true;
+        return false;
+    }
+
+    // seconds until the action's own cooldown is over
+    public static float RecastLeft(uint actionId)
+    {
+        var am = ActionManager.Instance();
+        var d = am->GetRecastGroupDetail(am->GetRecastGroup((int)ActionType.Action, actionId));
+        return d != null && d->IsActive ? Math.Max(0, d->Total - d->Elapsed) : 0;
+    }
+
+    public static int PartySize => FFXIVClientStructs.FFXIV.Client.Game.Group.GroupManager.Instance()->MainGroup.MemberCount;
+
+    // a BossMod without the module keeps the preset, but empty: the module has to be in it too
+    public static bool BossModHasPreset(string name, string module) =>
+        Ipc("BossMod.Presets.Get", () => Plugin.PluginInterface.GetIpcSubscriber<string, string?>("BossMod.Presets.Get").InvokeFunc(name))?.Contains($"\"{module}\"") == true;
+
+    public static bool BossModAddPreset(string json) =>
+        Ipc("BossMod.Presets.Create", () => Plugin.PluginInterface.GetIpcSubscriber<string, bool, bool>("BossMod.Presets.Create").InvokeFunc(json, true));
+
+    // null = none, or more than one
+    public static string? BossModActivePreset() =>
+        Ipc("BossMod.Presets.GetActive", () => Plugin.PluginInterface.GetIpcSubscriber<string?>("BossMod.Presets.GetActive").InvokeFunc());
+
     // ---------------------------------------------------------------- map flag
 
     public static bool FlagSet => AgentMap.Instance()->FlagMarkerCount > 0;
@@ -498,6 +543,17 @@ public static unsafe class Game
         if (NavRunning)
             Ipc("vnavmesh.Path.Stop", () => { Plugin.PluginInterface.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction(); return true; });
     }
+
+    // the path only, without moving; null = vnavmesh did not take it (no mesh loaded)
+    public static Task<List<Vector3>>? Pathfind(Vector3 from, Vector3 to, bool fly, CancellationToken cancel) =>
+        Ipc("vnavmesh.Nav.PathfindCancelable", () => Plugin.PluginInterface.GetIpcSubscriber<Vector3, Vector3, bool, CancellationToken, Task<List<Vector3>>>("vnavmesh.Nav.PathfindCancelable").InvokeFunc(from, to, fly, cancel));
+
+    // the points still ahead on the current path
+    public static List<Vector3> Waypoints() =>
+        Ipc("vnavmesh.Path.ListWaypoints", () => Plugin.PluginInterface.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints").InvokeFunc()) is { } l ? [.. l] : [];
+
+    public static void FollowPath(List<Vector3> points, bool fly) =>
+        Ipc("vnavmesh.Path.MoveTo", () => { Plugin.PluginInterface.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo").InvokeAction(points, fly); return true; });
 
     // straight to pos without pathfinding (when vnavmesh thinks the destination is unreachable)
     public static void MoveStraight(Vector3 pos) =>

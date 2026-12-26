@@ -161,6 +161,8 @@ public sealed partial class Runner
             return false;
         }
         Game.NavStop();
+        if (_blu && BluCasting())
+            return false;
         if (!Game.TargetNamed(_c.DungeonChestName))
             return false;
         WrathOff();
@@ -173,14 +175,25 @@ public sealed partial class Runner
 
     // Pull: walk within TomahawkRange of the enemy, target it and throw Tomahawk (warrior's ranged skill), then the rotation
     // takes over. True when done: in combat, TomahawkTries throws, or TomahawkGiveUp s.
+    // Blue mage: the same with one of its ranged spells; its preset starts by itself on a target that is not fighting yet, so
+    // most of the time selecting the enemy is enough.
+    private static (uint Spell, float Range) BluPull() =>
+        new[] { Spell.BloodDrain, Spell.SonicBoom, Spell.WaterCannon }.FirstOrDefault(Game.BluSpellSet) is > 0 and var s ? (s, 18) : (Spell.GoblinPunch, 3);
+
     private bool PullWithTomahawk(IGameObject enemy)
     {
+        if (_blu && Game.Condition(Cond.InCombat))
+        {
+            Game.NavStop(); // no dodging and no casting while it walks
+            return true;
+        }
+        var (skill, range) = _blu ? BluPull() : (TomahawkActionId, Vault == VaultKind.Roulette ? TomahawkRangeRoulette : TomahawkRange);
         _pullStart ??= Elapsed;
         if (Elapsed - _pullStart > TomahawkGiveUp)
             return true;
         if (_pullAt != null)
         {
-            if (Elapsed - _pullAt < 2.5)
+            if (Elapsed - _pullAt < (_blu ? 5 : 2.5))
                 return false; // let the skill go off (GCD)
             if (Game.Condition(Cond.InCombat) || _pullTries >= TomahawkTries)
                 return true;
@@ -188,7 +201,9 @@ public sealed partial class Runner
         var me = Game.PlayerPos;
         var dist = Game.Distance2D(me, enemy.Position);
         (_pullLastDist, _pullLastName) = (dist, enemy.Name.TextValue);
-        if (dist > (Vault == VaultKind.Roulette ? TomahawkRangeRoulette : TomahawkRange))
+        if (_blu && dist <= 25)
+            Game.Target = enemy;
+        if (dist > range)
         {
             if (!_pullApproachLogged)
             {
@@ -216,9 +231,10 @@ public sealed partial class Runner
         }
         Game.NavStop();
         Game.Target = enemy;
-        Game.UseActionOn(TomahawkActionId, enemy);
+        if (!_blu || !BluCasting())
+            Game.UseActionOn(skill, enemy);
         (_pullAt, _pullTries) = (Elapsed, _pullTries + 1);
-        Log($"選取「{enemy.Name.TextValue}」，丟飛斧（距離 {dist:F0}）");
+        Log($"選取「{enemy.Name.TextValue}」，{(_blu ? "用" + Game.ActionName(skill) + "開怪" : "丟飛斧")}（距離 {dist:F0}）");
         return false;
     }
 
@@ -251,11 +267,11 @@ public sealed partial class Runner
         if (Vault == VaultKind.Roulette)
         {
             Log("這次是轉盤型寶物庫");
-            return Step.DUNGEON_SPHERE;
+            return Prepared(Step.DUNGEON_SPHERE);
         }
         if (_map.EntryCircle)
             return Step.DUNGEON_ENTRY;
-        return Step.DUNGEON_CHEST;
+        return Prepared(Step.DUNGEON_CHEST);
     }
 
     // G14 floor 1 (the Excitatron's entrance): wait EntryWait s, walk straight ahead along the facing direction (no
@@ -526,7 +542,7 @@ public sealed partial class Runner
         if (Game.Condition(Cond.OccupiedInEvent) || Elapsed - _lastChestAt < 10)
             return null;
         Log($"第 {_stage} 層完成");
-        return _stage >= MaxStages ? Step.DUNGEON_EXIT : Step.DUNGEON_DOOR;
+        return _stage >= MaxStages ? Step.DUNGEON_EXIT : Prepared(Step.DUNGEON_DOOR);
     }
 
     // Play the lure from the BossMod.Maps module's advice (GamblePlay): challenge / cashout (the decline path) / high / low / done.
@@ -617,6 +633,8 @@ public sealed partial class Runner
                 return null;
             }
             Game.NavStop();
+            if (_blu && BluCasting())
+                return null;
             if (_hlPickTries >= HlPickTries)
                 return Manual($"互動「{name}」{HlPickTries} 次都沒反應", out handled);
             Game.Target = orb;
@@ -809,7 +827,7 @@ public sealed partial class Runner
             return false;
         }
         Game.NavStop();
-        if (Game.Condition(Cond.OccupiedInEvent) || _doorObj == null)
+        if (Game.Condition(Cond.OccupiedInEvent) || _doorObj == null || _blu && BluCasting())
             return false;
         Game.Target = _doorObj;
         WrathOff();
@@ -1292,7 +1310,7 @@ public sealed partial class Runner
             return null;
         Log($"第 {_stage} 關完成");
         _stage++;
-        return _stage <= MaxStages ? Step.DUNGEON_SPHERE : Step.DUNGEON_EXIT;
+        return _stage <= MaxStages ? Prepared(Step.DUNGEON_SPHERE) : Step.DUNGEON_EXIT;
     }
 
     // ---------------------------------------------------------------- error and end
@@ -1345,6 +1363,8 @@ public sealed partial class Runner
             (_cofferPos, _leashing) = (null, false);
         if (n == Step.OPEN_COFFER)
             _fieldCleared = false;
+        if (n == Step.TRAVEL)
+            _digSent = false; // still set from the map before
         if (Current == Step.LOCATE && n != Step.FIELD_FIGHT)
         {
             // leaving LOCATE while XivTreasureParty is being reloaded (disabled): turn it back on
@@ -1360,6 +1380,11 @@ public sealed partial class Runner
         (_lastPos, _rePathed) = (null, false);
         (_sent, _lastClick, _travelPhase, _decipherAt) = (false, null, null, null);
         (_landingPoints, _flyTries, _landTries, _flyAt, _landing) = (null, 0, 0, null, false);
+        (_landSpot, _tookOff, _flyPlain, _humanFails) = (null, false, false, 0);
+        (_prepReadyAt, _prepCooledAt, _prepLogged) = (null, null, "");
+        (_mimicryTeleports, _mimicryArrivedAt) = (0, null);
+        if (n == Step.MIMICRY)
+            _mimicryTries.Clear();
         _cityTeleportSent = false;
         (_combatTargeted, _lastEnemyScan, _lastInCombat, _enemySeen) = (false, null, null, false);
         (_pullStart, _pullAt, _pullTries) = (null, null, 0);
