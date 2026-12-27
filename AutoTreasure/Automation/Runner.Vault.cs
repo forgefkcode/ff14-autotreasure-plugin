@@ -545,7 +545,7 @@ public sealed partial class Runner
         return _stage >= MaxStages ? Step.DUNGEON_EXIT : Prepared(Step.DUNGEON_DOOR);
     }
 
-    // Play the lure from the BossMod.Maps module's advice (GamblePlay): challenge / cashout (the decline path) / high / low / done.
+    // Play the lure from CardReader's advice (GamblePlay): challenge / cashout (the decline path) / high / low / done.
     // false: hand over to the decline path; null: keep waiting; a step: next. Trouble halfway pauses for the player.
     private Step? PlayGamble(out bool handled)
     {
@@ -572,7 +572,7 @@ public sealed partial class Runner
             {
                 if (Elapsed - _hlWindowAt < HlDataWait)
                     return null;
-                Log(_hlReady ? "強欲陷阱：沒收到 BossMod 的牌面建議，放棄" : "強欲陷阱：沒收到 BossMod 強欲陷阱模組的訊息（沒裝或沒載入），放棄");
+                Log(Plugin.Cards.Works ? "強欲陷阱：沒讀到這次的狀態，放棄" : "強欲陷阱：這個遊戲版本讀不到牌面，放棄");
                 _hlGiveUp = true;
                 handled = false;
                 return null;

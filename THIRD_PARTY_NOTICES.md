@@ -37,6 +37,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 The Gambler's Lure card decoding follows McVaxius/ADS (HigherLowerCardVfxSolverService) and the cash-out table follows McVaxius/LootGoblin (TreasureHighLowSolver); both were reimplemented, no code was copied.
 
+## BossMod-BLU-G12
+
+The blue mage package (released under the `bossmod-blu-g12` tag) holds a modified build of Boss Mod (awgil/ffxiv_bossmod, TC port cycleapple/ffxiv_bossmod 0.1.4.3) with a blue mage rotation for G12 added. Boss Mod is under the same BSD 3-Clause License as above (Copyright (c) 2022-2024, Andrew Gilewsky); a copy is in the package.
+
 ## Other plugins in repo.json
 
 vnavmesh, Lifestream, RotationSolver Reborn, Wrath Combo, Boss Mod Reborn, XivTreasureParty and Boss Mod are not hosted here: their repo.json entries are copied from the TC repositories cycleapple/DalamudPlugins-TW-API13-Extended and lilasrepo/DalamudPlugins (tools/sync_repo.py), and the downloads come from there. They belong to their authors and porters.

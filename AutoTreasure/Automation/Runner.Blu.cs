@@ -2,7 +2,7 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 
 namespace AutoTreasure.Automation;
 
-// G12 as a solo blue mage. BossMod plays and dodges (its 「青魔G12」 preset, part of the locally patched BossMod), so RSR /
+// G12 as a solo blue mage. BossMod plays and dodges (its 「青魔G12」 preset, part of the BossMod that BluInstaller installs), so RSR /
 // Wrath stay off, and this file does what the preset leaves to the player:
 //   MIMICRY   before leaving for a map: Aetheric Mimicry from a tank player nearby (20% less damage taken as a tank)
 //   PREPARE   before digging, before touching the coffer and before every vault stage: stand still until the preset has put

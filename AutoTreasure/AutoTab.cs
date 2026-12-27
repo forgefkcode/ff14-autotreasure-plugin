@@ -103,8 +103,8 @@ public sealed class AutoTab : IDisposable
         if (C.AutoBuy && C.MaxMapPrice <= 0)
             ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "自動買圖要先在「設定」填每張圖最多付多少 gil（MaxMapPrice）");
         ImGui.TextDisabled("需要：vnavmesh、Lifestream、RotationSolver Reborn 或 Wrath Combo、BossMod 或 BossMod Reborn；建議 XivTreasureParty");
-        if (C.GamblePlay && PackInstaller.CardReading == false)
-            ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), "現在的 Boss Mod 沒有強欲陷阱讀牌，遇到會一律放棄（看「設定」分頁的 BossMod.Maps 模組包）");
+        if (C.GamblePlay && !Plugin.Cards.Works)
+            ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), "這個遊戲版本讀不到強欲陷阱的牌面，要等 AutoTreasure 更新");
 
         ImGui.Separator();
         if (ImGui.BeginChild("log", new Vector2(0, 0), true))
@@ -130,7 +130,7 @@ public sealed class AutoTab : IDisposable
 
     private static void DrawPack()
     {
-        ImGui.TextWrapped("G12 / G14 / G15 / G17 寶物庫的閃避模組，和強欲陷阱讀牌（自動玩強欲陷阱要用）。裝在 Boss Mod（不是 Boss Mod Reborn）上。");
+        ImGui.TextWrapped("G12 / G14 / G15 / G17 寶物庫的閃避模組，也會在畫面上顯示強欲陷阱的牌面和建議（自動玩強欲陷阱不需要它）。裝在 Boss Mod（不是 Boss Mod Reborn）上。");
         var bm = PackInstaller.BossModVersion();
         if (bm == null)
             ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "沒有安裝 Boss Mod：請先從插件庫裝 Boss Mod [TC api13]");
@@ -139,7 +139,6 @@ public sealed class AutoTab : IDisposable
         else if (bm != PackInstaller.BuiltFor)
             ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), $"Boss Mod 是 {bm}，模組包是給 {PackInstaller.BuiltFor} 編的，可能載入失敗");
         ImGui.TextUnformatted(PackInstaller.Installed ? $"狀態：已安裝（{File.GetLastWriteTime(PackInstaller.FilePath):yyyy/MM/dd HH:mm}）" : "狀態：未安裝");
-        ImGui.TextUnformatted("強欲陷阱讀牌：" + (PackInstaller.CardReading switch { true => "可以用", false => "沒有，遇到會一律放棄", null => "檢查中…" }));
         ImGui.BeginDisabled(PackInstaller.Busy);
         if (ImGui.Button(PackInstaller.Installed ? "更新" : "安裝"))
             _ = PackInstaller.Install();
@@ -161,22 +160,25 @@ public sealed class AutoTab : IDisposable
 
     private void DrawBlu()
     {
-        ImGui.TextWrapped("青魔單刷 G12 用的自動輸出、閃避和走位（BossMod 的「青魔G12」）。它要改到 Boss Mod 本體，所以是把整個 BossMod.dll 換掉；Boss Mod 更新後會變回原版，再按一次安裝就好。");
+        ImGui.TextWrapped("青魔單刷 G12 用的自動輸出、閃避和走位（BossMod 的「青魔G12」）。它要改到 Boss Mod 本體，所以是下載改過的 BossMod.dll 把原本的換掉；Boss Mod 更新後會變回原版，再按一次安裝就好。");
         var state = BluInstaller.Look();
         var version = BluInstaller.PackageVersion;
         switch (state)
         {
             case BluInstaller.State.Checking: ImGui.TextUnformatted("狀態：檢查中…"); break;
-            case BluInstaller.State.NoBossMod: ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "沒有安裝 Boss Mod（要的是 Boss Mod，不是 Boss Mod Reborn）"); break;
-            case BluInstaller.State.NoPackage: ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "找不到安裝包：" + BluInstaller.PackagePath); break;
+            case BluInstaller.State.NoBossMod: ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), $"沒有安裝 Boss Mod（要的是 cycleapple 插件庫的 Boss Mod {BluInstaller.PackageBuiltFor}，不是 Boss Mod Reborn）"); break;
+            case BluInstaller.State.NotDownloaded: ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), "狀態：未安裝（按安裝會先下載約 5 MB）"); break;
+            case BluInstaller.State.BadPackage: ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), "安裝包讀不了，請再按一次安裝（自己放的要先刪掉）：" + BluInstaller.PackagePath); break;
             case BluInstaller.State.WrongVersion:
-                ImGui.TextColored(new Vector4(1, 0.6f, 0.4f, 1), $"狀態：未安裝。Boss Mod 是 {PackInstaller.BossModVersion()}，安裝包 {version} 是給 {BluInstaller.PackageBuiltFor} 的，要先做新的安裝包");
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1, 0.6f, 0.4f, 1));
+                ImGui.TextWrapped($"狀態：不能裝。Boss Mod 是 {PackInstaller.BossModVersion()}，青魔 G12 模組只能裝在 cycleapple 插件庫的 Boss Mod {BluInstaller.PackageBuiltFor} 上（換法看 GitHub 說明的「青魔單刷」）");
+                ImGui.PopStyleColor();
                 break;
             case BluInstaller.State.Installed: ImGui.TextColored(new Vector4(0.5f, 1, 0.5f, 1), $"狀態：已安裝 {version}"); break;
             case BluInstaller.State.NotInstalled: ImGui.TextColored(new Vector4(1, 0.8f, 0.4f, 1), $"狀態：未安裝，或裝的是別的版本（安裝包是 {version}）"); break;
         }
         ImGui.BeginDisabled(BluInstaller.Busy || Running);
-        ImGui.BeginDisabled(state is not (BluInstaller.State.NotInstalled or BluInstaller.State.Installed));
+        ImGui.BeginDisabled(!BluInstaller.CanInstall);
         if (ImGui.Button((state == BluInstaller.State.Installed ? "重新安裝" : "安裝") + "##blu"))
             _ = BluInstaller.Install();
         ImGui.EndDisabled();
@@ -331,7 +333,7 @@ public sealed class AutoTab : IDisposable
 
         if (ImGui.CollapsingHeader("強欲陷阱（選門型）"))
         {
-            C.GamblePlay = Bool("GamblePlay 自動玩", C.GamblePlay, "裝了私人 BossMod.Maps（強欲陷阱模組）時照它讀到的牌面自動挑戰、選大小、收手；關閉、沒有模組資料或任何一步失敗都改成放棄");
+            C.GamblePlay = Bool("GamblePlay 自動玩", C.GamblePlay, "讀牌面自動挑戰、選大小、收手，不用另外裝東西；關閉或讀不到牌時一律放棄，中途出狀況會暫停等你處理");
             C.GambleBigName = Text("GambleBigName 大", C.GambleBigName, "「大」魔法球的物件名稱");
             C.GambleSmallName = Text("GambleSmallName 小", C.GambleSmallName, "「小」魔法球的物件名稱");
         }

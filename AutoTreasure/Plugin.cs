@@ -41,6 +41,8 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ITargetManager Targets { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
+    [PluginService] internal static IGameInteropProvider Interop { get; private set; } = null!;
+    internal static Automation.CardReader Cards { get; private set; } = null!;
 
     private readonly WindowSystem _windows = new("AutoTreasure");
     private readonly Ledger _ledger;
@@ -52,6 +54,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         var config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         _ledger = new Ledger(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "ledger.json"));
+        Cards = new Automation.CardReader();
         _auto = new AutoTab(config);
         _tracker = new Tracker(_ledger, () => !config.RecordOnlyWhileRunning || _auto.Running, () => _auto.Running);
         _main = new MainWindow(config, _ledger, _tracker, _auto);
@@ -74,6 +77,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(ShortCommand);
         _windows.RemoveAllWindows();
         _auto.Dispose();
+        Cards.Dispose();
         _tracker.Dispose();
         _ledger.SaveIfDirty(true);
     }

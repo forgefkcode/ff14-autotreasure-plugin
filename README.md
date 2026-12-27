@@ -26,7 +26,7 @@ G12 / G14 / G15 / G17 寶藏圖的自動挖寶和記帳插件。
    | Boss Mod **或** Boss Mod Reborn | 閃避 AOE（寶物庫內才開） | 二選一；要用 BossMod.Maps 選 Boss Mod |
    | XivTreasureParty（藏寶圖工具小幫手） | 解讀後自動插旗 | 建議裝，沒裝要自己插旗 |
 
-3. （建議）AutoTreasure 視窗 →「設定」分頁 →「BossMod.Maps 模組包」按「安裝」，再到 `/xlplugins` 把 Boss Mod 停用、啟用一次。這是 G12～G17 寶物庫的閃避模組和強欲陷阱讀牌；沒裝的話強欲陷阱一律放棄。只有 7.x 的 Boss Mod 會載入模組包（lilasrepo 那份），0.1.x 的不會；設定頁的「強欲陷阱讀牌」會顯示現在能不能用。
+3. （建議）AutoTreasure 視窗 →「設定」分頁 →「BossMod.Maps 模組包」按「安裝」，再到 `/xlplugins` 把 Boss Mod 停用、啟用一次。這是 G12～G17 寶物庫的閃避模組。只有 7.x 的 Boss Mod 會載入模組包（lilasrepo 那份），0.1.x 的不會。自動玩強欲陷阱不需要它：讀牌做在 AutoTreasure 裡，用哪一種 Boss Mod 都可以。青魔單刷要用 0.1.4.3，見下面「青魔單刷」。
 
 這些插件不是放在這裡的檔案：插件庫的項目每 6 小時從原本的台服插件庫（[cycleapple](https://github.com/cycleapple/DalamudPlugins-TW-API13-Extended)、[lilasrepo](https://github.com/lilasrepo/DalamudPlugins)）同步一次，下載也是從那裡，所以原作者更新後這裡也會跟著更新。已經加了那兩個插件庫的人，安裝器裡會看到兩份同名插件，裝哪一份都可以。
 
@@ -73,7 +73,12 @@ G12 / G14 / G15 / G17 寶藏圖的自動挖寶和記帳插件。
 
 「自動挖寶」分頁地圖選 G12、職業選「青魔（單刷）」。輸出、閃避和走位由 BossMod 的「青魔G12」負責，RotationSolver / Wrath Combo 全程關閉。要自己一個人（沒有隊伍），並先建立青魔法師的套裝、設好青魔法（要放哪 24 個、什麼時候會用：[青魔法說明](docs/blue-mage-g12.md)）。
 
-1. 「設定」分頁 →「青魔 G12 模組」按「安裝」。它會換掉整個 BossMod.dll（換之前的檔案會留著，可以還原），不用關遊戲；Boss Mod 更新後會變回原版，要再裝一次。安裝包是設定資料夾裡的 `BossMod-BLU-G12.zip`，不在這個插件庫裡。
+1. 「設定」分頁 →「青魔 G12 模組」按「安裝」。它會換掉整個 BossMod.dll（換之前的檔案會留著，按住 Ctrl 點「還原」可以換回去），不用關遊戲；Boss Mod 更新後會變回原版，要再裝一次。
+   **只能裝在 Boss Mod 0.1.4.3 上**，這個版本在 [cycleapple 的插件庫](https://github.com/cycleapple/DalamudPlugins-TW-API13-Extended)。現在裝的是 7.x 的話：到 `/xlplugins` 移除原本的 Boss Mod，把下面的網址加進自訂插件庫，再從那裡安裝「Boss Mod」（換版本後 Boss Mod 自己的設定可能要重調）：
+
+   ```
+   https://raw.githubusercontent.com/cycleapple/DalamudPlugins-TW-API13-Extended/main/repo.json
+   ```
 2. 身上沒有坦克的乙太複製時，出發前會對附近的坦克玩家使用；附近沒有就到買圖城市的大水晶旁找，等不到就不用（BluMimicry、BluMimicryWait）。
 3. 會先站著等準備好才動手（最多等 BluWaitMax 秒）：
    - 開挖前：超振動冷卻好、魔力 8000 以上。

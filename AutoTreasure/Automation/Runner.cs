@@ -87,6 +87,7 @@ public sealed partial class Runner : IDisposable
         Running = true;
         Plugin.ChatGui.ChatMessage += OnChatMessage;
         Plugin.ClientState.Logout += OnLogout;
+        Plugin.Cards.Start(_c, OnCards);
         _ = Plugin.Framework.Run(Loop, _cts.Token);
     }
 
@@ -100,6 +101,7 @@ public sealed partial class Runner : IDisposable
             return;
         _disposed = true;
         _cts.Cancel();
+        Plugin.Cards.Stop();
         Plugin.ChatGui.ChatMessage -= OnChatMessage;
         Plugin.ClientState.Logout -= OnLogout;
         if (Running)
@@ -203,6 +205,7 @@ public sealed partial class Runner : IDisposable
         finally
         {
             Running = false;
+            Plugin.Cards.Stop();
             Plugin.ChatGui.ChatMessage -= OnChatMessage;
             Plugin.ClientState.Logout -= OnLogout;
         }
@@ -283,17 +286,40 @@ public sealed partial class Runner : IDisposable
 
     // ---------------------------------------------------------------- chat
 
-    private bool _fieldCleared, _doorOpened, _gambleActive, _resumeRequested, _hlReady, _summoned;
+    private bool _fieldCleared, _doorOpened, _gambleActive, _resumeRequested, _summoned;
     private string? _doorHint, _summonName;
     private Hl? _hl;
     private int _hlSeq;
 
-    // the BossMod.Maps Gambler's Lure module's state line: "VaultHL phase=... n=... x=... card=... pick=... act=... | text"
+    // the state line of the Gambler's Lure, from CardReader: "VaultHL phase=... n=... x=... card=... pick=... act=... | text"
     private sealed class Hl
     {
         public double At;
         public int Seq, N, X, Card;
         public string Text = "", Phase = "", Pick = "", Act = "";
+    }
+
+    private void OnCards(string msg)
+    {
+        var hl = new Hl { At = Now, Seq = ++_hlSeq };
+        var bar = msg.IndexOf('|');
+        hl.Text = bar >= 0 ? msg[(bar + 1)..].Trim() : "";
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(bar >= 0 ? msg[..bar] : msg, @"(\w+)=(\w+)"))
+        {
+            var v = m.Groups[2].Value;
+            switch (m.Groups[1].Value)
+            {
+                case "phase": hl.Phase = v; break;
+                case "n": hl.N = int.TryParse(v, out var n) ? n : 0; break;
+                case "x": hl.X = int.TryParse(v, out var x) ? x : 0; break;
+                case "card": hl.Card = int.TryParse(v, out var c) ? c : 0; break;
+                case "pick": hl.Pick = v; break;
+                case "act": hl.Act = v; break;
+            }
+        }
+        if (hl.Phase != "ready")
+            _hl = hl;
+        Plugin.Log.Debug(msg);
     }
 
     private void OnChatMessage(XivChatType type, int timestamp, ref SeString sender, ref SeString message, ref bool isHandled)
@@ -303,25 +329,8 @@ public sealed partial class Runner : IDisposable
             return; // our own log lines
         if (msg.Contains("VaultHL", StringComparison.Ordinal))
         {
-            var hl = new Hl { At = Now, Seq = ++_hlSeq };
-            var bar = msg.IndexOf('|');
-            hl.Text = bar >= 0 ? msg[(bar + 1)..].Trim() : "";
-            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(bar >= 0 ? msg[..bar] : msg, @"(\w+)=(\w+)"))
-            {
-                var v = m.Groups[2].Value;
-                switch (m.Groups[1].Value)
-                {
-                    case "phase": hl.Phase = v; break;
-                    case "n": hl.N = int.TryParse(v, out var n) ? n : 0; break;
-                    case "x": hl.X = int.TryParse(v, out var x) ? x : 0; break;
-                    case "card": hl.Card = int.TryParse(v, out var c) ? c : 0; break;
-                    case "pick": hl.Pick = v; break;
-                    case "act": hl.Act = v; break;
-                }
-            }
-            _hlReady = true;
-            if (hl.Phase != "ready")
-                _hl = hl;
+            if (!Plugin.Cards.Works)
+                OnCards(msg); // Boss Mod's module may still read them
             return;
         }
         if (msg.Contains("將陷阱引來的魔物全部打倒了", StringComparison.Ordinal))
